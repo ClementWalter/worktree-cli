@@ -14,7 +14,8 @@ A worktree costs gigabytes: forge `out/`, soldeer deps, and a trunk cache in
 `~/.cache/trunk/repos/<hash>` that outlives the checkout. Worktrees made ad hoc
 (sibling folders, a session scratchpad, Claude agent isolation) are never removed.
 
-- `wt new` puts every worktree under `$WT_ROOT/<repo>/<slug>` (default `~/worktrees`).
+- `wt new` puts every worktree under `<repo>/.claude/worktrees/<slug>`, where Claude Code
+  enters it without a permission prompt.
 - `wt rm` removes one, refusing to drop uncommitted or unpushed work.
 - `wt gc` removes every worktree whose work is safe elsewhere (merged, or its PR is
   closed at the same commit), prunes stale registrations, and deletes idle trunk
@@ -39,7 +40,8 @@ import click
 
 logger = logging.getLogger("wt")
 
-WT_ROOT = Path(os.environ.get("WT_ROOT", str(Path.home() / "worktrees")))
+# Claude Code enters a worktree by path without a prompt only under this folder of its repo.
+WORKTREES_DIR = Path(".claude") / "worktrees"
 SCAN_ROOTS = [
     Path(p).expanduser()
     for p in os.environ.get("WT_SCAN_ROOTS", str(Path.home() / "Documents")).split(":")
@@ -333,11 +335,23 @@ def slug(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-")
 
 
+def worktrees_dir(main: Path) -> Path:
+    """`<main>/.claude/worktrees`, git-ignored so the main checkout's status stays clean."""
+    ignored = subprocess.run(["git", "-C", str(main), "check-ignore", "-q",
+                              str(WORKTREES_DIR / "x")]).returncode == 0
+    if not ignored:
+        exclude = Path(git(main, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        with exclude.open("a") as f:
+            f.write(f"/{WORKTREES_DIR.as_posix()}/\n")
+    return main.resolve() / WORKTREES_DIR
+
+
 def create_worktree(repo: Path, name: str, base: str | None, branch: str | None) -> Path:
-    """Create `$WT_ROOT/<repo>/<slug>` on `branch` (new from `base`, or existing)."""
+    """Create `<repo>/.claude/worktrees/<slug>` on `branch` (new from `base`, or existing)."""
     main = main_checkout(repo)
     branch = branch or name
-    target = WT_ROOT.expanduser().resolve() / main.name / slug(name)
+    target = worktrees_dir(main) / slug(name)
     if target.exists():
         raise click.ClickException(f"{target} already exists; pick another name or `wt rm {target}`")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -394,7 +408,7 @@ def cli(debug: bool) -> None:
 @click.option("--base", help="Start point for a new branch.  [default: HEAD]")
 @click.option("--branch", help="Branch name, when it differs from NAME.")
 def new(name: str, repo: Path, base: str | None, branch: str | None) -> None:
-    """Create a worktree at $WT_ROOT/<repo>/<slug of NAME> and print its path."""
+    """Create a worktree at <repo>/.claude/worktrees/<slug of NAME> and print its path."""
     click.echo(create_worktree(repo, name, base, branch))
 
 
@@ -414,7 +428,7 @@ def list_cmd(as_json: bool, size: bool, fetch: bool) -> None:
         click.echo(f"{mark}\t{r.branch or '(detached)'}\t{r.reason}{sz}\t{r.path}")
 
 
-@cli.command(epilog="\b\nExamples:\n  wt rm ~/worktrees/confidential-defi/feat-x\n  wt rm . --force")
+@cli.command(epilog="\b\nExamples:\n  wt rm .claude/worktrees/feat-x\n  wt rm . --force")
 @click.argument("paths", nargs=-1, required=True, type=click.Path(path_type=Path))
 @click.option("--force", is_flag=True, help="Remove even with uncommitted or unpushed work.")
 def rm(paths: tuple[Path, ...], force: bool) -> None:

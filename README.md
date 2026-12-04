@@ -26,9 +26,9 @@ recognise squash-merged and closed PRs.
 ## Use
 
 ```bash
-wt new feat/x --base origin/main   # ~/worktrees/<repo>/feat-x, prints the path
+wt new feat/x --base origin/main   # <repo>/.claude/worktrees/feat-x, prints the path
 wt list                            # every worktree, with what gc would do
-wt rm ~/worktrees/<repo>/feat-x    # refuses uncommitted or unpushed work
+wt rm .claude/worktrees/feat-x     # refuses uncommitted or unpushed work
 wt gc                              # dry run
 wt gc --yes                        # apply
 ```
@@ -40,8 +40,9 @@ days, and clears anvil state when no anvil runs.
 
 ## Claude Code
 
-Route Claude's worktrees through `wt` and collect on every session start, in
-`~/.claude/settings.json`:
+Worktrees live in `<repo>/.claude/worktrees/`, the only place Claude Code
+enters by path without a permission prompt. Route Claude's worktrees through
+`wt` and collect on every session start, in `~/.claude/settings.json`:
 
 ```json
 {

@@ -37,10 +37,10 @@ wt list --size --fetch     # add du sizes; fetch origin first for fresh merge st
 wt gc                      # dry run: what gc would delete, and what it keeps and why
 
 # Write
-wt new feat/x                       # ~/worktrees/<repo>/feat-x on new branch feat/x from HEAD
+wt new feat/x                       # <repo>/.claude/worktrees/feat-x on new branch feat/x from HEAD
 wt new fix/y --base origin/main     # new branch from a given start point
 wt new z --branch existing/branch   # check out an existing branch
-wt rm ~/worktrees/<repo>/feat-x     # refuses uncommitted or unpushed work
+wt rm .claude/worktrees/feat-x      # refuses uncommitted or unpushed work
 wt rm <path> --force                # discards that work
 wt gc --yes                         # delete everything the dry run listed
 ```
@@ -48,7 +48,9 @@ wt gc --yes                         # delete everything the dry run listed
 ## Recipes
 
 - Start branch work: `cd "$(wt new feat/x --base origin/main)"`, then install
-  and build there. Never `git worktree add` into a sibling folder or a session
+  and build there. In Claude Code, enter it with `EnterWorktree` and the printed
+  `path`: under `.claude/worktrees/` Claude Code moves the session without a
+  "permission-root relocation" prompt. Never `git worktree add` into a sibling folder or a session
   scratchpad: those are never cleaned.
 - Done with a branch whose PR merged: `wt rm <path>` (or let gc do it).
 - Disk is full: `wt gc`, read the plan, then `wt gc --yes`.
@@ -70,7 +72,7 @@ The hooks in the user-level `~/.claude/settings.json` route Claude's own
 worktrees through `wt`:
 
 - `WorktreeCreate` -> `wt hook create`: agent and `--worktree` checkouts land in
-  `~/worktrees/<repo>/<name>` on branch `<name>` from the session's `HEAD`.
+  `<repo>/.claude/worktrees/<name>` on branch `<name>` from the session's `HEAD`.
 - `WorktreeRemove` -> `wt hook remove`: removes without a safety check, because
   Claude already decided.
 - `SessionStart` -> `wt gc --yes --background`: detached, at most once an hour,
@@ -89,6 +91,9 @@ worktrees through `wt`:
   tools (inbox workers); gc reports them and never removes them.
 - A worktree on a pushed branch with no PR and no merge is kept forever. Remove
   it with `wt rm` when you are done.
-- Env overrides: `WT_ROOT` (default `~/worktrees`), `WT_SCAN_ROOTS`
-  (colon-separated, default `~/Documents`, repos up to 3 levels deep),
-  `WT_PROTECT`.
+- The location is fixed: Claude Code prompts before entering a worktree
+  anywhere but `<repo>/.claude/worktrees/`, and no permission rule can approve
+  that prompt. `wt new` adds the folder to `.git/info/exclude` when the repo
+  does not already ignore it.
+- Env overrides: `WT_SCAN_ROOTS` (colon-separated, default `~/Documents`, repos
+  up to 3 levels deep), `WT_PROTECT`.

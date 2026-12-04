@@ -64,10 +64,8 @@ def repo(tmp_path: Path) -> Path:
 
 
 @pytest.fixture()
-def wt_root(tmp_path: Path, monkeypatch) -> Path:
-    root = tmp_path / "worktrees"
-    monkeypatch.setattr(wt, "WT_ROOT", root)
-    return root
+def wt_root(repo: Path) -> Path:
+    return repo.resolve() / ".claude" / "worktrees"
 
 
 @pytest.fixture()
@@ -133,7 +131,7 @@ def test_slug(name, expected):
 
 def test_new_creates_worktree_under_root(repo, wt_root):
     result = CliRunner().invoke(wt.cli, ["new", "feat/x", "--repo", str(repo)])
-    assert Path(result.output.strip()) == wt_root / "proj" / "feat-x"
+    assert Path(result.output.strip()) == wt_root / "feat-x"
 
 
 def test_new_checks_out_the_new_branch(repo, wt_root):
@@ -173,10 +171,9 @@ def test_rm_removes_fresh_clean_worktree(repo, wt_root, stub_gh):
     assert not path.exists()
 
 
-def test_new_prints_normalized_path(repo, tmp_path, monkeypatch):
-    monkeypatch.setattr(wt, "WT_ROOT", tmp_path / "x" / ".." / "worktrees")
-    result = CliRunner().invoke(wt.cli, ["new", "feat/x", "--repo", str(repo)])
-    assert ".." not in result.output
+def test_new_keeps_main_checkout_status_clean(repo, wt_root):
+    CliRunner().invoke(wt.cli, ["new", "feat/x", "--repo", str(repo)])
+    assert run(repo, "status", "--porcelain") == ""
 
 
 def test_hook_remove_deletes_worktree(repo, wt_root):
